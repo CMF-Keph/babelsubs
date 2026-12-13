@@ -1,0 +1,5 @@
+<h1>Mi aplicación</h1>
+
+<button (click)="auth.login()" [disabled]="!auth.ready()" class="p-2 bg-gray-300 rounded">
+  {{ auth.ready() ? 'Iniciar sesión / Registrarse' : 'Cargando...' }}
+</button>

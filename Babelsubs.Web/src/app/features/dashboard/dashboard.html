@@ -1,0 +1,16 @@
+<h1>Mi aplicación</h1>
+
+@if (!auth.ready()) {
+
+  <p>Cargando...</p>
+
+}
+@else {
+  <h2>Bienvenido, {{ auth.user()?.name }}</h2>
+
+  <p>{{ auth.user()?.username }}</p>  
+
+  <button (click)="auth.logout()" class="bg-red-500 p-2 rounded text-white">
+    Cerrar sesión
+  </button>
+}

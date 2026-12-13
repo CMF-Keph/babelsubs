@@ -1,5 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { Auth } from './core/auth/auth';
 
 @Component({
   selector: 'app-root',
@@ -7,6 +8,12 @@ import { RouterOutlet } from '@angular/router';
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
-export class App {
-  protected readonly title = signal('Babelsubs.Web');
+export class App implements OnInit {
+  private readonly auth = inject(Auth);
+
+  ngOnInit(): void {
+    if (window.location.pathname === '/redirect') return;
+
+    this.auth.initialize();
+  }
 }
