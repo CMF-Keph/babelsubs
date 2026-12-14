@@ -1,7 +1,7 @@
 import { BrowserCacheLocation, InteractionType, PublicClientApplication } from '@azure/msal-browser';
 import { MsalGuardConfiguration, MsalInterceptorConfiguration } from '@azure/msal-angular';
 
-import { environment } from '../../../environments/environment';
+import { environment } from '@/environments/environment';
 
 export function msalInstanceFactory(): PublicClientApplication {
   return new PublicClientApplication({

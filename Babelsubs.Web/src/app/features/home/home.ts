@@ -1,5 +1,5 @@
-import { Component, effect, inject, OnInit } from '@angular/core';
-import { Auth } from '../../core/auth/auth';
+import { Component, effect, inject } from '@angular/core';
+import { Auth } from '@core/auth/auth';
 import { Router } from '@angular/router';
 
 @Component({

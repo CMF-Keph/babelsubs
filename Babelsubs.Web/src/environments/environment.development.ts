@@ -1,6 +1,6 @@
 export const environment = {
   production: false,
-  apiUrl: 'http://localhost:5019',
+  apiUrl: 'https://localhost:7208',
   auth: {
     tenantName: 'babelsubs',
     tenantId: 'bc9b1d52-6896-4aa6-8f8a-71b7a42787e3',

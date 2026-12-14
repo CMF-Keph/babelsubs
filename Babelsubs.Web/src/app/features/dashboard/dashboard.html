@@ -1,16 +1,21 @@
-<h1>Mi aplicación</h1>
+<h1>Mi perfil</h1>
 
-@if (!auth.ready()) {
+@if (loading()) {
 
-  <p>Cargando...</p>
+  <p>Cargando perfil...</p>
 
-}
-@else {
-  <h2>Bienvenido, {{ auth.user()?.name }}</h2>
+} @else if (error()) {
 
-  <p>{{ auth.user()?.username }}</p>  
+  <p>{{ error() }}</p>
 
-  <button (click)="auth.logout()" class="bg-red-500 p-2 rounded text-white">
-    Cerrar sesión
-  </button>
+} @else if (profile(); as user) {
+
+  <p>Nombre: {{ user.name }}</p>
+
+  <p>Object ID: {{ user.objectId }}</p>
+
+  <p>Tenant ID: {{ user.tenantId }}</p>
+
+  <p>Autenticado: {{ user.isAuthenticated }}</p>
+
 }
