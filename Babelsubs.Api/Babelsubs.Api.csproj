@@ -15,4 +15,8 @@
         <PackageReference Include="Microsoft.Identity.Web.DownstreamApi" Version="3.15.1"/>
     </ItemGroup>
 
+    <ItemGroup>
+      <ProjectReference Include="..\Babelsubs.Application\Babelsubs.Application.csproj" />
+    </ItemGroup>
+
 </Project>
