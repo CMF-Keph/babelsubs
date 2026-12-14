@@ -9,7 +9,7 @@ builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddMicrosoftIdentityWebApi(
         builder.Configuration.GetSection("AzureAd")
-        );
+    );
 
 builder.Services.AddControllers();
 
@@ -38,9 +38,8 @@ app.UseHttpsRedirection();
 
 app.UseCors("Front");
 
-app.UseAuthorization();
-
 app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 
