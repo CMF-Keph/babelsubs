@@ -1,5 +1,11 @@
-using Microsoft.AspNetCore.Authentication;
+using Babelsubs.Api.Auth;
+using Babelsubs.Application.Authentication;
+using Babelsubs.Application.Repositories;
+using Babelsubs.Application.Users;
+using Babelsubs.Infrastucture.Db;
+using Babelsubs.Infrastucture.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,6 +31,18 @@ builder.Services.AddCors(options =>
             .AllowAnyMethod();
     });
 });
+
+builder.Services.AddHttpContextAccessor();
+
+var connectionString = 
+    builder.Configuration.GetConnectionString("DefaultConnection") ?? 
+    throw new InvalidOperationException("Missing connection string");
+
+builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
 
 var app = builder.Build();
 

@@ -1,6 +1,7 @@
+using Babelsubs.Application.DTOs;
+using Babelsubs.Application.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Identity.Web;
 using Microsoft.Identity.Web.Resource;
 
 namespace Babelsubs.Api.Controllers;
@@ -10,26 +11,42 @@ namespace Babelsubs.Api.Controllers;
 [Route("api/[controller]")]
 [Authorize]
 [RequiredScope(RequiredScopesConfigurationKey =  "AzureAd:Scopes")]
-public class UsersController : ControllerBase
+public class UsersController(IUserService userService) : ControllerBase
 {
-    [HttpGet("me")]
-    public IActionResult GetMe()
+    [HttpPost("me")]
+    public async Task<IActionResult> EnsureMe()
     {
-        var objectId = User.GetObjectId();
-        var tenantId = User.GetTenantId();
-
-        if (string.IsNullOrWhiteSpace(objectId) ||
-            string.IsNullOrWhiteSpace(tenantId))
+        try
         {
-            return Unauthorized();
+            var profile =
+                await userService.EnsureCurrentUser();
+
+            return Ok(profile);
         }
-
-        return Ok(new
+        catch (UnauthorizedAccessException)
         {
-            objectId,
-            tenantId,
-            name = User.FindFirst("name")?.Value,
-            isAuthenticated = true
-        });
+            return Forbid();
+        }
+    }
+    
+    [HttpGet("me")]
+    public async Task<ActionResult<UserProfile>> GetMe()
+    {
+        try
+        {
+            var profile =
+                await userService.GetCurrentUser();
+
+            if (profile is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(profile);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
     }
 }

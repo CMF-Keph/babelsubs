@@ -10,13 +10,22 @@
     <ItemGroup>
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" NoWarn="NU1605" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" NoWarn="NU1605" />
-        <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16"/>
+        <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+        <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
+          <PrivateAssets>all</PrivateAssets>
+          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
         <PackageReference Include="Microsoft.Identity.Web" Version="4.19.0" />
-        <PackageReference Include="Microsoft.Identity.Web.DownstreamApi" Version="3.15.1"/>
+        <PackageReference Include="Microsoft.Identity.Web.DownstreamApi" Version="3.15.1" />
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     </ItemGroup>
 
     <ItemGroup>
       <ProjectReference Include="..\Babelsubs.Application\Babelsubs.Application.csproj" />
+      <ProjectReference Include="..\Babelsubs.Infrastucture\Babelsubs.Infrastucture.csproj" />
     </ItemGroup>
 
 </Project>
