@@ -50,7 +50,8 @@ export class UserStore {
             next: profile => {
               this.profileState.set(profile);
             },
-            error: () => {
+            error: error => {
+              console.error('Failed to load user profile', error);
               this.errorState.set('Failed to load user profile');
             }
           });

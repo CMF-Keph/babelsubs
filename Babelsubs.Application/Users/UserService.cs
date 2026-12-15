@@ -14,8 +14,8 @@ public class UserService(IUserRepository userRepository, ICurrentUser currentUse
         if (user is null)
         {
             var newUser = new User(
-                currentUser.TenantId,
                 currentUser.ObjectId,
+                currentUser.TenantId,
                 currentUser.DisplayName);
 
             user = await userRepository.GetOrCreate(newUser);
