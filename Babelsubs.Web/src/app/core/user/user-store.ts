@@ -1,31 +1,68 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { User } from './user';
 import { UserProfile } from './models/user-profile';
-import { tap, finalize, Observable } from 'rxjs';
-import { VoidExpr } from '@angular/compiler';
+import { tap, finalize, Observable, subscribeOn } from 'rxjs';
+import { Auth } from '../auth/auth';
 
 @Injectable({
   providedIn: 'root',
 })
 export class UserStore {
   private readonly user = inject(User);
-  
+  private readonly auth = inject(Auth);
+
   private readonly profileState = signal<UserProfile | null>(null);
+
   private readonly loadingState = signal(false);
+  private readonly errorState = signal<string | null>(null);
+  private readonly retryState = signal(0);
+
 
   readonly profile = this.profileState.asReadonly();
   readonly loading = this.loadingState.asReadonly();
+  readonly error = this.errorState.asReadonly();
 
-  initialize(): Observable<UserProfile> {
-    this.loadingState.set(true);
+  readonly ready = computed(() => this.profile() !== null);
 
-    return this.user.ensureMe().pipe(
-      tap(profile => this.profileState.set(profile)),
-      finalize(() => this.loadingState.set(false))
-    );
+  constructor() {
+    effect(onCleanup => {
+      const account = this.auth.user();
+      const ready = this.auth.ready();
+
+      this.retryState();
+
+      untracked(() => {
+        this.profileState.set(null);
+        this.errorState.set(null);
+
+        if (!ready || !account) {
+          this.loadingState.set(false);
+          return;
+        }
+
+        this.loadingState.set(true);
+
+        const subscription = this.user.ensureMe()
+          .pipe(
+            finalize(() => this.loadingState.set(false))
+          )
+          .subscribe({
+            next: profile => {
+              this.profileState.set(profile);
+            },
+            error: () => {
+              this.errorState.set('Failed to load user profile');
+            }
+          });
+
+        onCleanup(() => {
+          subscription.unsubscribe();
+        });
+      });
+    });
   }
 
-  clear(): void {
-    this.profileState.set(null);
+  retry(): void {
+    this.retryState.update(value => value + 1);
   }
 }

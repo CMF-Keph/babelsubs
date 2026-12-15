@@ -11,42 +11,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
   styleUrl: './home.css',
 })
 export class Home {
+  readonly userStore = inject(UserStore);
   readonly auth = inject(Auth);
+
   private readonly router = inject(Router);
-  private readonly userStore = inject(UserStore); 
-  private readonly destroyRef = inject(DestroyRef);
-
-  private initializing = false;
-
-  readonly error = signal<string | null>(null);
 
   constructor() {
     effect(() => {
-      if(this.auth.ready() &&
-       this.auth.isAuthenticated()) {
-        untracked(() => this.initializeUser());
+      if (this.userStore.ready()) {
+        void this.router.navigate(['/dashboard']);
       }
     });
-  }
-  
-  initializeUser(): void {
-    if (this.initializing) return;
-
-    this.initializing = true;
-    this.error.set(null);
-
-    this.userStore.initialize()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          void this.router.navigate(['/dashboard']);
-        },
-        error: () => {
-          this.initializing = false;
-          this.error.set(
-            'No se ha podido cargar el perfil'
-          );
-        }
-      });
   }
 }

@@ -1,0 +1,16 @@
+@if (userStore.error()) {
+
+  <p>{{ userStore.error() }}</p>
+  <button (click)="userStore.retry()">
+    Reintentar
+  </button>
+
+} @else if (userStore.ready()) {
+
+  <router-outlet />
+
+} @else {
+
+  <p>Cargando usuario...</p>
+
+}
