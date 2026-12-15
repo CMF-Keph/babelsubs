@@ -26,8 +26,8 @@ public class UserRepository(AppDbContext context)
             $"""
              INSERT INTO users (
                  id,
-                 entra_object_id,
-                 entra_tenant_id,
+                 object_id,
+                 tenant_id,
                  display_name,
                  is_active,
                  created_at
@@ -41,8 +41,8 @@ public class UserRepository(AppDbContext context)
                  {user.CreatedAt}
              )
              ON CONFLICT (
-                 entra_tenant_id,
-                 entra_object_id
+                 tenant_id,
+                 object_id
              )
              DO NOTHING
              """);
