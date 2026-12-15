@@ -12,6 +12,13 @@ export class User {
 
   private readonly apiUrl = `${environment.apiUrl}/api/users`;
 
+  ensureMe() {
+    return this.http.post<UserProfile>(
+      `${this.apiUrl}/me`,
+      null
+    )
+  }
+
   getMe() {
     return this.http.get<UserProfile>(
       `${this.apiUrl}/me`
