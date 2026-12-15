@@ -1,5 +1,10 @@
-<h1>Mi aplicación</h1>
+<header class="h-14 flex items-center justify-between px-4 bg-blue-100">
+  <h1>Babelsubs</h1>
+  <button (click)="auth.login()" [disabled]="!auth.ready()" class="p-2 bg-green-600 rounded disabled:opacity-50 cursor-pointer disabled:cursor-default hover:bg-green-500 transition-colors text-white">
+    {{ auth.ready() ? 'Iniciar sesión' : 'Cargando...' }}
+  </button>
+</header>
+<main>
+  Home selling page
+</main>
 
-<button (click)="auth.login()" [disabled]="!userStore.ready()" class="p-2 bg-gray-300 rounded">
-  {{ userStore.ready() ? 'Iniciar sesión / Registrarse' : 'Cargando...' }}
-</button>

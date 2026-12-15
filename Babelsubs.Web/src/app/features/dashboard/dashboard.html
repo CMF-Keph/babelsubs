@@ -9,13 +9,7 @@
   <p>{{ error() }}</p>
 
 } @else if (profile(); as user) {
-
-  <p>Nombre: {{ user.name }}</p>
-
-  <p>Object ID: {{ user.objectId }}</p>
-
-  <p>Tenant ID: {{ user.tenantId }}</p>
-
-  <p>Autenticado: {{ user.isAuthenticated }}</p>
-
+  <p>ID: {{ user.id }} </p>
+  <p>Nombre: {{ user.displayName }} </p>
+  <p>Fecha de creación: {{ user.createdAt }} </p> 
 }
