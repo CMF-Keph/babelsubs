@@ -1,17 +1,32 @@
+using Babelsubs.Application.Auth;
 using Babelsubs.Application.Domain;
 using Babelsubs.Application.DTOs;
 using Babelsubs.Application.Repositories;
 
 namespace Babelsubs.Application.Projects;
 
-public class ProjectService(IProjectRepository projectRepository) : IProjectService
+public class ProjectService(ICurrentAppUser currentAppUser, IProjectRepository projectRepository) : IProjectService
 {
-    public async Task<ProjectSheet> Create(User user, NewProject newProject)
+    public async Task<ProjectSheet> Create(NewProject newProject)
     {
-        var projectToCreate = new Project(newProject.Name, newProject.Description, newProject.Deadline, user, [], []);
+        var user = await currentAppUser.Get();
 
-        var project = await projectRepository.Create(projectToCreate);
+        if (user is null)
+        {
+            throw new InvalidOperationException("Could not retrieve user.");
+        }
+         
+        var projectToCreate = new Project(newProject.Name, newProject.Description, newProject.Deadline, user.Id);
 
+        await projectRepository.Create(projectToCreate);
+
+        var project = await projectRepository.Get(projectToCreate.Id);
+
+        if (project is null)
+        {
+            throw new InvalidOperationException("Failed to retrieve created project.");
+        }
+        
         return project.ToSheet();
     }
 }

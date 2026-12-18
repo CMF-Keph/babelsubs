@@ -24,16 +24,3 @@ public class User
         CreatedAt = DateTime.UtcNow;
     }
 }
-
-public static class UserExtensions
-{
-    public static UserProfile ToProfile(this User user)
-    {
-        if (!user.IsActive)
-        {
-            throw new UnauthorizedAccessException("User is not active");
-        }
-
-        return new UserProfile(user.Id, user.DisplayName, user.CreatedAt);
-    }
-}

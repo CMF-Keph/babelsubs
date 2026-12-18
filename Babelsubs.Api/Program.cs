@@ -1,5 +1,5 @@
 using Babelsubs.Api.Auth;
-using Babelsubs.Application.Authentication;
+using Babelsubs.Application.Auth;
 using Babelsubs.Application.Repositories;
 using Babelsubs.Application.Users;
 using Babelsubs.Infrastucture.Db;
@@ -42,7 +42,9 @@ builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connect
 
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddScoped<ICurrentAppUser, CurrentAppUser>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
 
 var app = builder.Build();
 

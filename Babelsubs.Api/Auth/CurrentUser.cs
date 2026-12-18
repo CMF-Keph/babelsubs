@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using Babelsubs.Application.Authentication;
+using Babelsubs.Application.Auth;
 using Microsoft.Identity.Web;
 
 namespace Babelsubs.Api.Auth;

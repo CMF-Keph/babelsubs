@@ -25,6 +25,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\Babelsubs.Application\Babelsubs.Application.csproj" />
+      <ProjectReference Include="..\Babelsubs.Infrastructure\Babelsubs.Infrastructure.csproj" />
       <ProjectReference Include="..\Babelsubs.Infrastucture\Babelsubs.Infrastucture.csproj" />
     </ItemGroup>
 

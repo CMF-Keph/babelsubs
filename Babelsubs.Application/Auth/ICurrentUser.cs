@@ -1,4 +1,4 @@
-namespace Babelsubs.Application.Authentication;
+namespace Babelsubs.Application.Auth;
 
 public interface ICurrentUser
 {

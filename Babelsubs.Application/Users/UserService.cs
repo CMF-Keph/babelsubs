@@ -1,4 +1,4 @@
-using Babelsubs.Application.Authentication;
+using Babelsubs.Application.Auth;
 using Babelsubs.Application.Domain;
 using Babelsubs.Application.DTOs;
 using Babelsubs.Application.Repositories;

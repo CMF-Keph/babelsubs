@@ -4,5 +4,7 @@ namespace Babelsubs.Application.Repositories;
 
 public interface IProjectRepository
 {
-    Task<Project> Create(Project project);
+    Task Create(Project project);
+    
+    Task<Project?> Get(Guid id);
 }

@@ -5,5 +5,5 @@ namespace Babelsubs.Application.Projects;
 
 public interface IProjectService
 {
-    Task<ProjectSheet> Create(User user, NewProject newProject);
+    Task<ProjectSheet> Create(NewProject newProject);
 }

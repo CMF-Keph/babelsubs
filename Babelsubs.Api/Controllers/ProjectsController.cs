@@ -2,7 +2,6 @@ using Babelsubs.Application.Domain;
 using Babelsubs.Application.DTOs;
 using Babelsubs.Application.Projects;
 using Babelsubs.Application.Repositories;
-using Babelsubs.Application.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Identity.Web.Resource;
@@ -13,21 +12,14 @@ namespace Babelsubs.Api.Controllers;
 [Route("[controller]")]
 [Authorize]
 [RequiredScope(RequiredScopesConfigurationKey =  "AzureAd:Scopes")]
-public class ProjectsController(IProjectService projectService, IUserService userService) : ControllerBase
+public class ProjectsController(IProjectService projectService) : ControllerBase
 {
     [HttpPost]
-    public async Task<IActionResult<ProjectSheet>> Create(NewProject newProject)
+    public async Task<ActionResult<ProjectSheet>> Create(NewProject newProject)
     {
-        var user = await userService.GetCurrentUser();
+        var project = await projectService.Create(newProject);
 
-        if (user is null)
-        {
-            return BadRequest();
-        }
-
-        var project = await projectService.Create(user, newProject);
-
-        return Created(project);
+        return Created(new Uri($"Projects/{project.Id}"), project);
     }
     
 }
