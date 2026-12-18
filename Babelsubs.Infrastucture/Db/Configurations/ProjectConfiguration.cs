@@ -25,8 +25,7 @@ public class ProjectConfiguration : IEntityTypeConfiguration<Project>
             .HasMaxLength(2000);
 
         builder.Property(p => p.Deadline)
-            .HasColumnName("deadline")
-            .IsRequired();
+            .HasColumnName("deadline");
 
         builder.Property(p => p.CreatedAt)
             .HasColumnName("created_at")

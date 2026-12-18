@@ -1,5 +1,6 @@
 using Babelsubs.Api.Auth;
 using Babelsubs.Application.Auth;
+using Babelsubs.Application.Projects;
 using Babelsubs.Application.Repositories;
 using Babelsubs.Application.Users;
 using Babelsubs.Infrastucture.Db;
@@ -41,6 +42,7 @@ var connectionString =
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<ICurrentAppUser, CurrentAppUser>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
@@ -58,7 +60,7 @@ if (app.Environment.IsDevelopment())
     var dbContext = scope.ServiceProvider
         .GetRequiredService<AppDbContext>();
 
-    await dbContext.Database.EnsureCreatedAsync();
+    await dbContext.Database.MigrateAsync();
 }
 
 app.UseHttpsRedirection();

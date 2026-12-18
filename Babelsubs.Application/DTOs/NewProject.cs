@@ -1,8 +1,16 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Babelsubs.Application.DTOs;
 
 public class NewProject
 {
-    public string Name { get; set; }
-    public string Description { get; set; }
-    public DateOnly Deadline { get; set; }   
+    [Required]
+    [MaxLength(150)]
+    public string Name { get; set; } = string.Empty;
+    
+    [Required]
+    [MaxLength(1000)]
+    public string Description { get; set; } = string.Empty;
+    
+    public DateOnly? Deadline { get; set; }   
 }

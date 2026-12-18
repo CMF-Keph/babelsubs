@@ -18,12 +18,9 @@ public class Project
     private readonly List<ProjectMember> members = [];
     
 
-    private Project()
-    {
-        
-    }
+    private Project() { }
     
-    public Project(string name, string description, DateOnly deadline, Guid creatorId)
+    public Project(string name, string description, DateOnly? deadline, Guid creatorId)
     {
         Id = Guid.NewGuid();
         Name = name;

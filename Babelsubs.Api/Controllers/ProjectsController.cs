@@ -19,7 +19,6 @@ public class ProjectsController(IProjectService projectService) : ControllerBase
     {
         var project = await projectService.Create(newProject);
 
-        return Created(new Uri($"Projects/{project.Id}"), project);
+        return Created($"/Projects/{project.Id}", project);
     }
-    
 }
