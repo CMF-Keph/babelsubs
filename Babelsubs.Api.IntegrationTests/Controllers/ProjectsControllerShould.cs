@@ -270,10 +270,12 @@ public class ProjectsControllerShould(ApiFactory factory)
     }
 
     [Theory]
-    [InlineData(false, "unrelated_scope")]
-    [InlineData(true, "access_as_user")]
-    public async Task RefuseProjectDetailsToAMemberWithAnInactiveAccountOrWithoutTheRequiredScope(
-        bool inactive, string scope)
+    [InlineData("GET", false, "unrelated_scope")]
+    [InlineData("GET", true, "access_as_user")]
+    [InlineData("PUT", false, "unrelated_scope")]
+    [InlineData("PUT", true, "access_as_user")]
+    public async Task RefuseProjectAccessToAMemberWithAnInactiveAccountOrWithoutTheRequiredScope(
+        string method, bool inactive, string scope)
     {
         var owner = new User(Guid.NewGuid(), Guid.NewGuid(), "Owner");
         var project = new Project("Episode 1", "Subtitles", null, owner.Id);
@@ -289,8 +291,18 @@ public class ProjectsControllerShould(ApiFactory factory)
             }
         }
         using var client = factory.CreateAuthenticatedClient(owner.TenantId, owner.ObjectId, scope);
+        using var request = new HttpRequestMessage(new HttpMethod(method), $"/Projects/{project.Id}");
+        if (method == "PUT")
+        {
+            request.Content = JsonContent.Create(new UpdateProject
+            {
+                Name = "Revised episode",
+                Description = "Revised subtitles",
+                Deadline = null
+            });
+        }
 
-        using var response = await client.GetAsync($"/Projects/{project.Id}");
+        using var response = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         if (inactive)
@@ -298,5 +310,128 @@ public class ProjectsControllerShould(ApiFactory factory)
             var problem = Assert.IsType<ProblemDetails>(await response.Content.ReadFromJsonAsync<ProblemDetails>());
             Assert.Equal("User.AccountUnavailable", problem.Extensions["code"]?.ToString());
         }
+    }
+
+    [Fact]
+    public async Task LetTheCurrentOwnerReplaceTheMetadataAndClearTheDeadline()
+    {
+        var creator = new User(Guid.NewGuid(), Guid.NewGuid(), "Creator");
+        var owner = new User(Guid.NewGuid(), creator.TenantId, "Current owner");
+        var project = new Project("Episode 1", "English subtitles", new DateOnly(2027, 1, 31), creator.Id);
+        await using (var database = factory.CreateDbContext())
+        {
+            database.Users.AddRange(creator, owner);
+            database.Projects.Add(project);
+            database.ProjectMembers.Add(new ProjectMember(project.Id, owner.Id, ProjectRole.Owner));
+            await database.SaveChangesAsync();
+            await database.ProjectMembers.Where(member => member.ProjectId == project.Id && member.UserId == creator.Id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(member => member.Role, ProjectRole.Reviewer));
+        }
+        using var client = factory.CreateAuthenticatedClient(owner.TenantId, owner.ObjectId);
+        var path = $"/Projects/{project.Id}";
+        var original = Assert.IsType<ProjectSheet>(await client.GetFromJsonAsync<ProjectSheet>(path));
+        var update = new
+        {
+            name = "Revised episode",
+            description = "Revised subtitles",
+            deadline = (DateOnly?)null,
+            creatorId = owner.Id,
+            members = Array.Empty<ProjectMemberSummary>()
+        };
+
+        using var response = await client.PutAsJsonAsync(path, update);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = Assert.IsType<ProjectSheet>(await response.Content.ReadFromJsonAsync<ProjectSheet>());
+        var persisted = Assert.IsType<ProjectSheet>(await client.GetFromJsonAsync<ProjectSheet>(path));
+        Assert.Equal(project.Id, updated.Id);
+        Assert.Equal(update.name, updated.Name);
+        Assert.Equal(update.description, updated.Description);
+        Assert.Null(updated.Deadline);
+        Assert.Equal(updated.Name, persisted.Name);
+        Assert.Equal(updated.Description, persisted.Description);
+        Assert.Null(persisted.Deadline);
+        Assert.True(persisted.UpdatedAt > original.UpdatedAt);
+        Assert.Equal(original.CreatedAt, persisted.CreatedAt);
+        Assert.Equal(original.Creator, persisted.Creator);
+        Assert.Equal(original.Members.OrderBy(member => member.User.Id),
+            persisted.Members.OrderBy(member => member.User.Id));
+
+        using var repeat = await client.PutAsJsonAsync(path, update);
+
+        Assert.Equal(HttpStatusCode.OK, repeat.StatusCode);
+        var repeated = Assert.IsType<ProjectSheet>(await repeat.Content.ReadFromJsonAsync<ProjectSheet>());
+        Assert.Equal(persisted.UpdatedAt, repeated.UpdatedAt);
+    }
+
+    [Theory]
+    [InlineData(ProjectRole.Translator, HttpStatusCode.Forbidden, "Project.OwnerRequired")]
+    [InlineData(ProjectRole.Reviewer, HttpStatusCode.Forbidden, "Project.OwnerRequired")]
+    [InlineData(null, HttpStatusCode.NotFound, "Project.NotFound")]
+    public async Task RefuseToUpdateProjectMetadataForAnyoneOtherThanItsOwner(
+        ProjectRole? role, HttpStatusCode status, string errorCode)
+    {
+        var owner = new User(Guid.NewGuid(), Guid.NewGuid(), "Owner");
+        var user = new User(Guid.NewGuid(), owner.TenantId, "Owner of a different project");
+        var project = new Project("Original title", "Original description", null, owner.Id);
+        await using var database = factory.CreateDbContext();
+        database.Users.AddRange(owner, user);
+        database.Projects.AddRange(project, new Project("Another project", "Subtitles", null, user.Id));
+        if (role is { } memberRole)
+        {
+            database.ProjectMembers.Add(new ProjectMember(project.Id, user.Id, memberRole));
+        }
+        await database.SaveChangesAsync();
+        using var client = factory.CreateAuthenticatedClient(user.TenantId, user.ObjectId);
+
+        using var response = await client.PutAsJsonAsync($"/Projects/{project.Id}?userId={owner.Id}", new UpdateProject
+        {
+            Name = "Unauthorized change",
+            Description = "Unauthorized change",
+            Deadline = null
+        });
+
+        Assert.Equal(status, response.StatusCode);
+        var problem = Assert.IsType<ProblemDetails>(await response.Content.ReadFromJsonAsync<ProblemDetails>());
+        Assert.Equal((int)status, problem.Status);
+        Assert.Equal(errorCode, problem.Extensions["code"]?.ToString());
+        var storedProject = await database.Projects.AsNoTracking().SingleAsync(value => value.Id == project.Id);
+        Assert.Equal("Original title", storedProject.Name);
+        Assert.Equal("Original description", storedProject.Description);
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundWhenUpdatingAMissingProject()
+    {
+        var user = new User(Guid.NewGuid(), Guid.NewGuid(), "User");
+        await using var database = factory.CreateDbContext();
+        database.Users.Add(user);
+        await database.SaveChangesAsync();
+        using var client = factory.CreateAuthenticatedClient(user.TenantId, user.ObjectId);
+
+        using var response = await client.PutAsJsonAsync($"/Projects/{Guid.NewGuid()}", new UpdateProject
+        {
+            Name = "Revised episode",
+            Description = "Revised subtitles",
+            Deadline = null
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = Assert.IsType<ProblemDetails>(await response.Content.ReadFromJsonAsync<ProblemDetails>());
+        Assert.Equal("Project.NotFound", problem.Extensions["code"]?.ToString());
+    }
+
+    [Fact]
+    public async Task RequireAnExplicitDeadlineWhenReplacingProjectMetadata()
+    {
+        using var client = factory.CreateAuthenticatedClient(Guid.NewGuid(), Guid.NewGuid());
+
+        using var response = await client.PutAsJsonAsync($"/Projects/{Guid.NewGuid()}", new
+        {
+            name = "Revised episode",
+            description = "Revised subtitles"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }

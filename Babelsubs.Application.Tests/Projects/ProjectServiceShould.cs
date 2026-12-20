@@ -13,6 +13,7 @@ public class ProjectServiceShould
 {
     private readonly ICurrentAppUser currentAppUser = Substitute.For<ICurrentAppUser>();
     private readonly IProjectRepository repository = Substitute.For<IProjectRepository>();
+    private readonly IUserRepository userRepository = Substitute.For<IUserRepository>();
     private readonly ProjectService service;
     private readonly NewProject input = new()
     {
@@ -23,7 +24,7 @@ public class ProjectServiceShould
 
     public ProjectServiceShould()
     {
-        service = new ProjectService(currentAppUser, repository);
+        service = new ProjectService(currentAppUser, repository, userRepository);
     }
 
     [Fact]
@@ -158,5 +159,26 @@ public class ProjectServiceShould
         Assert.Equal(UserErrors.AccountUnavailable, error);
         await repository.DidNotReceive().GetForMember(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await repository.DidNotReceive().Get(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task RejectANonOwnerBeforeLookingUpTheUserToAdd()
+    {
+        var actor = new User(Guid.NewGuid(), Guid.NewGuid(), "Translator");
+        var project = new Project("Episode 1", "English subtitles", null, Guid.NewGuid());
+        project.AddMember(actor.Id, ProjectRole.Translator);
+        currentAppUser.Get().Returns(actor);
+        repository.GetForMember(project.Id, actor.Id, CancellationToken.None).Returns(project);
+
+        var result = await service.AddMember(project.Id, new AddProjectMember
+        {
+            UserId = Guid.NewGuid(),
+            Role = "Reviewer"
+        }, CancellationToken.None);
+
+        var error = result.Match(_ => throw new InvalidOperationException("Expected an error."), error => error);
+        Assert.Equal(ProjectErrors.OwnerRequired, error);
+        await userRepository.DidNotReceive().GetById(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await repository.DidNotReceive().TryAddMember(Arg.Any<ProjectMember>(), Arg.Any<CancellationToken>());
     }
 }

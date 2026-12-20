@@ -8,6 +8,13 @@ namespace Babelsubs.Infrastucture.Repositories;
 public class UserRepository(AppDbContext context)
     : IUserRepository
 {
+    public Task<User?> GetById(Guid id, CancellationToken cancellationToken)
+    {
+        return context.Users
+            .AsNoTracking()
+            .SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
+    }
+
     public Task<User?> GetByIdentity(
         Guid tenantId,
         Guid objectId)

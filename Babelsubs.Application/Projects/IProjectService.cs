@@ -9,5 +9,9 @@ public interface IProjectService
 
     Task<Result<ProjectSheet>> Get(Guid id, CancellationToken cancellationToken);
 
+    Task<Result<ProjectSheet>> Update(Guid id, UpdateProject update, CancellationToken cancellationToken);
+
+    Task<Result<ProjectMemberSummary>> AddMember(Guid id, AddProjectMember addition, CancellationToken cancellationToken);
+
     Task<Result<IReadOnlyList<ProjectSummary>>> GetForCurrentUser(CancellationToken cancellationToken);
 }

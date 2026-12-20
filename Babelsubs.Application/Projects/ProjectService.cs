@@ -7,7 +7,10 @@ using Babelsubs.Application.Users;
 
 namespace Babelsubs.Application.Projects;
 
-public class ProjectService(ICurrentAppUser currentAppUser, IProjectRepository projectRepository) : IProjectService
+public class ProjectService(
+    ICurrentAppUser currentAppUser,
+    IProjectRepository projectRepository,
+    IUserRepository userRepository) : IProjectService
 {
     public async Task<Result<ProjectSheet>> Create(NewProject newProject)
     {
@@ -48,6 +51,69 @@ public class ProjectService(ICurrentAppUser currentAppUser, IProjectRepository p
             : Result<ProjectSheet>.Ok(project.ToSheet());
     }
 
+    public async Task<Result<ProjectSheet>> Update(Guid id, UpdateProject update, CancellationToken cancellationToken)
+    {
+        var user = await currentAppUser.Get();
+
+        if (user is null)
+        {
+            return Result<ProjectSheet>.Fail(UserErrors.AccountUnavailable);
+        }
+
+        var project = await projectRepository.GetForMember(id, user.Id, cancellationToken);
+
+        if (project is null)
+        {
+            return Result<ProjectSheet>.Fail(ProjectErrors.NotFound);
+        }
+
+        if (!project.IsOwnedBy(user.Id))
+        {
+            return Result<ProjectSheet>.Fail(ProjectErrors.OwnerRequired);
+        }
+
+        if (project.UpdateDetails(update.Name, update.Description, update.Deadline))
+        {
+            await projectRepository.UpdateDetails(project, cancellationToken);
+        }
+
+        return Result<ProjectSheet>.Ok(project.ToSheet());
+    }
+
+    public async Task<Result<ProjectMemberSummary>> AddMember(
+        Guid id, AddProjectMember addition, CancellationToken cancellationToken)
+    {
+        var actor = await currentAppUser.Get();
+
+        if (actor is null)
+        {
+            return Result<ProjectMemberSummary>.Fail(UserErrors.AccountUnavailable);
+        }
+
+        var project = await projectRepository.GetForMember(id, actor.Id, cancellationToken);
+
+        if (project is null)
+        {
+            return Result<ProjectMemberSummary>.Fail(ProjectErrors.NotFound);
+        }
+
+        if (!project.IsOwnedBy(actor.Id))
+        {
+            return Result<ProjectMemberSummary>.Fail(ProjectErrors.OwnerRequired);
+        }
+
+        if (!Enum.TryParse<ProjectRole>(addition.Role, out var role) || addition.Role != role.ToString())
+        {
+            return Result<ProjectMemberSummary>.Fail(ProjectErrors.MemberRoleNotAllowed);
+        }
+
+        var result = project.AddMember(addition.UserId, role);
+
+        return await result.Match(
+            member => SaveNewMember(member, cancellationToken),
+            error => Task.FromResult(Result<ProjectMemberSummary>.Fail(error)));
+    }
+
     public async Task<Result<IReadOnlyList<ProjectSummary>>> GetForCurrentUser(CancellationToken cancellationToken)
     {
         var user = await currentAppUser.Get();
@@ -59,5 +125,20 @@ public class ProjectService(ICurrentAppUser currentAppUser, IProjectRepository p
 
         var projects = await projectRepository.GetByMember(user.Id, cancellationToken);
         return Result<IReadOnlyList<ProjectSummary>>.Ok(projects);
+    }
+
+    private async Task<Result<ProjectMemberSummary>> SaveNewMember(
+        ProjectMember member, CancellationToken cancellationToken)
+    {
+        var user = await userRepository.GetById(member.UserId, cancellationToken);
+
+        if (user is not { IsActive: true })
+        {
+            return Result<ProjectMemberSummary>.Fail(UserErrors.NotFound);
+        }
+
+        return await projectRepository.TryAddMember(member, cancellationToken)
+            ? Result<ProjectMemberSummary>.Ok(member.ToSummary(user))
+            : Result<ProjectMemberSummary>.Fail(ProjectErrors.MemberAlreadyExists);
     }
 }
