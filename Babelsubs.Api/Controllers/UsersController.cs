@@ -1,3 +1,4 @@
+using Babelsubs.Api.Extensions;
 using Babelsubs.Application.DTOs;
 using Babelsubs.Application.Users;
 using Microsoft.AspNetCore.Authorization;
@@ -14,39 +15,24 @@ namespace Babelsubs.Api.Controllers;
 public class UsersController(IUserService userService) : ControllerBase
 {
     [HttpPost("me")]
-    public async Task<IActionResult> EnsureMe()
+    public async Task<ActionResult<UserProfile>> EnsureMe()
     {
-        try
-        {
-            var profile =
-                await userService.EnsureCurrentUser();
+        var result =
+            await userService.EnsureCurrentUser();
 
-            return Ok(profile);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return Forbid();
-        }
+        return result.Match<ActionResult<UserProfile>>(
+            profile => Ok(profile),
+            error => error.ToProblemDetails(this));
     }
     
     [HttpGet("me")]
     public async Task<ActionResult<UserProfile>> GetMe()
     {
-        try
-        {
-            var profile =
-                await userService.GetCurrentUser();
+        var result =
+            await userService.GetCurrentUser();
 
-            if (profile is null)
-            {
-                return NotFound();
-            }
-
-            return Ok(profile);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return Forbid();
-        }
+        return result.Match<ActionResult<UserProfile>>(
+            profile => Ok(profile),
+            error => error.ToProblemDetails(this));
     }
 }
