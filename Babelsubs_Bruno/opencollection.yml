@@ -1,0 +1,42 @@
+opencollection: 1.0.0
+
+info:
+  name: Babelsubs
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ""
+      port: ""
+      auth:
+        username: ""
+        password: ""
+      bypassProxy: ""
+
+request:
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: https://babelsubs.ciamlogin.com/bc9b1d52-6896-4aa6-8f8a-71b7a42787e3/oauth2/v2.0/authorize
+    accessTokenUrl: https://babelsubs.ciamlogin.com/bc9b1d52-6896-4aa6-8f8a-71b7a42787e3/oauth2/v2.0/token
+    callbackUrl: http://localhost
+    credentials:
+      clientId: c97e8e14-da56-488a-8265-9c99da032036
+      placement: body
+    scope: openid profile offline_access api://edd5c3b7-b48c-4ec6-8843-d01f4f377096/access_as_user
+    pkce: {}
+    tokenConfig:
+      id: credentials
+      placement:
+        header: Bearer
+      source: access_token
+    settings:
+      autoFetchToken: true
+      autoRefreshToken: true
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git
