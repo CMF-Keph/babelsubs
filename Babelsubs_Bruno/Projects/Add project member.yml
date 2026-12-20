@@ -1,0 +1,23 @@
+info:
+  name: Add project member
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/Projects/{{projectId}}/members"
+  body:
+    type: json
+    data: |-
+      {
+        "userId": "{{memberUserId}}",
+        "role": "Translator"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
