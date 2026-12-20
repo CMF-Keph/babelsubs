@@ -11,9 +11,10 @@ public static class ErrorExtensions
     {
         var (status, title) = error.Type switch
         {
-            
+            ErrorType.Validation => (400, "Bad request"),
             ErrorType.Forbidden => (403, "Forbidden"),
             ErrorType.NotFound => (404, "Not found"),
+            ErrorType.Conflict => (409, "Conflict"),
             _ => (500, "Internal server error")
         };
 

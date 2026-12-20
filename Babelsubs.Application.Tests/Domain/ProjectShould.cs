@@ -1,4 +1,5 @@
 using Babelsubs.Application.Domain;
+using Babelsubs.Application.Projects;
 using Xunit;
 
 namespace Babelsubs.Application.Tests.Domain;
@@ -39,5 +40,85 @@ public class ProjectShould
         Assert.Equal(DateTimeKind.Utc, membership.JoinedAt.Kind);
         Assert.InRange(membership.JoinedAt, project.CreatedAt, DateTime.UtcNow);
         Assert.Null(project.Deadline);
+    }
+
+    [Fact]
+    public void UpdateTheMetadataAndKeepTheExistingOwnership()
+    {
+        var creatorId = Guid.NewGuid();
+        var project = new Project("Episode 1", "English subtitles", new DateOnly(2027, 1, 31), creatorId);
+        var createdAt = project.CreatedAt;
+        var owner = Assert.Single(project.Members);
+        var before = DateTime.UtcNow;
+
+        var changed = project.UpdateDetails("Revised episode", "Revised subtitles", null);
+
+        Assert.True(changed);
+        Assert.Equal("Revised episode", project.Name);
+        Assert.Equal("Revised subtitles", project.Description);
+        Assert.Null(project.Deadline);
+        Assert.Equal(createdAt, project.CreatedAt);
+        Assert.Equal(DateTimeKind.Utc, project.UpdatedAt.Kind);
+        Assert.InRange(project.UpdatedAt, before, DateTime.UtcNow);
+        Assert.Equal(creatorId, project.CreatorId);
+        Assert.Same(owner, Assert.Single(project.Members));
+    }
+
+    [Fact]
+    public void KeepTheTimestampWhenTheMetadataIsUnchanged()
+    {
+        var project = new Project("Episode 1", "English subtitles", null, Guid.NewGuid());
+        var updatedAt = project.UpdatedAt;
+
+        var changed = project.UpdateDetails(project.Name, project.Description, project.Deadline);
+
+        Assert.False(changed);
+        Assert.Equal(updatedAt, project.UpdatedAt);
+    }
+
+    [Theory]
+    [InlineData(ProjectRole.Translator)]
+    [InlineData(ProjectRole.Reviewer)]
+    public void AddAMemberWithAnAssignableRole(ProjectRole role)
+    {
+        var project = new Project("Episode 1", "English subtitles", null, Guid.NewGuid());
+        var userId = Guid.NewGuid();
+        var before = DateTime.UtcNow;
+
+        var result = project.AddMember(userId, role);
+
+        var member = result.Match(value => value, error => throw new InvalidOperationException(error.Code));
+        Assert.Equal(project.Id, member.ProjectId);
+        Assert.Equal(userId, member.UserId);
+        Assert.Equal(role, member.Role);
+        Assert.Equal(DateTimeKind.Utc, member.JoinedAt.Kind);
+        Assert.InRange(member.JoinedAt, before, DateTime.UtcNow);
+        Assert.Contains(member, project.Members);
+    }
+
+    [Fact]
+    public void RejectAddingAnotherOwner()
+    {
+        var project = new Project("Episode 1", "English subtitles", null, Guid.NewGuid());
+
+        var result = project.AddMember(Guid.NewGuid(), ProjectRole.Owner);
+
+        var error = result.Match(_ => throw new InvalidOperationException("Expected an error."), error => error);
+        Assert.Equal(ProjectErrors.MemberRoleNotAllowed, error);
+        Assert.Single(project.Members);
+    }
+
+    [Fact]
+    public void RejectAddingTheSameUserWithADifferentRole()
+    {
+        var project = new Project("Episode 1", "English subtitles", null, Guid.NewGuid());
+        var userId = Guid.NewGuid();
+        project.AddMember(userId, ProjectRole.Translator);
+
+        var result = project.AddMember(userId, ProjectRole.Reviewer);
+
+        var error = result.Match(_ => throw new InvalidOperationException("Expected an error."), error => error);
+        Assert.Equal(ProjectErrors.MemberAlreadyExists, error);
+        Assert.Equal(ProjectRole.Translator, Assert.Single(project.Members, member => member.UserId == userId).Role);
     }
 }

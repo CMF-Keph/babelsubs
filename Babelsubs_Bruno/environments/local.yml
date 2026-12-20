@@ -5,3 +5,6 @@ variables:
   - name: projectId
     value: 898c4c07-7ec9-4f8f-81c5-9bd23609a101
     description: ID of a project returned by List my projects
+  - name: memberUserId
+    value: ""
+    description: Internal ID of the account to add, from its Get Me response

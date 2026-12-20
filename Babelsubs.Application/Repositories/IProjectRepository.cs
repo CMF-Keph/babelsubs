@@ -11,5 +11,9 @@ public interface IProjectRepository
 
     Task<Project?> GetForMember(Guid id, Guid userId, CancellationToken cancellationToken);
 
+    Task UpdateDetails(Project project, CancellationToken cancellationToken);
+
+    Task<bool> TryAddMember(ProjectMember member, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<ProjectSummary>> GetByMember(Guid userId, CancellationToken cancellationToken);
 }

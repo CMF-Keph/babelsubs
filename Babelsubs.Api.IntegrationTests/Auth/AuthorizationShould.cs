@@ -13,6 +13,7 @@ public class AuthorizationShould(ApiFactory factory)
     [InlineData("POST", "/api/users/me", false, HttpStatusCode.Unauthorized)]
     [InlineData("GET", "/Projects", false, HttpStatusCode.Unauthorized)]
     [InlineData("GET", "/Projects/00000000-0000-0000-0000-000000000000", false, HttpStatusCode.Unauthorized)]
+    [InlineData("PUT", "/Projects/00000000-0000-0000-0000-000000000000", false, HttpStatusCode.Unauthorized)]
     [InlineData("POST", "/Projects", false, HttpStatusCode.Unauthorized)]
     [InlineData("GET", "/api/users/me", true, HttpStatusCode.Forbidden)]
     [InlineData("POST", "/api/users/me", true, HttpStatusCode.Forbidden)]
@@ -28,6 +29,15 @@ public class AuthorizationShould(ApiFactory factory)
         if (method == "POST" && path == "/Projects")
         {
             request.Content = JsonContent.Create(new NewProject { Name = "Episode 1", Description = "Subtitles" });
+        }
+        else if (method == "PUT")
+        {
+            request.Content = JsonContent.Create(new UpdateProject
+            {
+                Name = "Revised episode",
+                Description = "Revised subtitles",
+                Deadline = null
+            });
         }
 
         using var response = await client.SendAsync(request);

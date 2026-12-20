@@ -3,6 +3,7 @@ using Babelsubs.Application.DTOs;
 using Babelsubs.Application.Repositories;
 using Babelsubs.Infrastucture.Db;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Babelsubs.Infrastucture.Repositories;
 
@@ -27,6 +28,37 @@ public class ProjectRepository(AppDbContext context) : IProjectRepository
             .SingleOrDefaultAsync(
                 project => project.Id == id && project.Members.Any(member => member.UserId == userId),
                 cancellationToken);
+    }
+
+    public async Task UpdateDetails(Project project, CancellationToken cancellationToken)
+    {
+        var entry = context.Entry(project);
+        entry.Property(value => value.Name).IsModified = true;
+        entry.Property(value => value.Description).IsModified = true;
+        entry.Property(value => value.Deadline).IsModified = true;
+        entry.Property(value => value.UpdatedAt).IsModified = true;
+
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> TryAddMember(ProjectMember member, CancellationToken cancellationToken)
+    {
+        var entry = context.ProjectMembers.Add(member);
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "PK_project_members"
+        })
+        {
+            entry.State = EntityState.Detached;
+            return false;
+        }
     }
 
     public async Task<IReadOnlyList<ProjectSummary>> GetByMember(Guid userId, CancellationToken cancellationToken)
