@@ -130,4 +130,33 @@ public class ProjectServiceShould
         Assert.Equal(UserErrors.AccountUnavailable, error);
         await repository.DidNotReceive().GetByMember(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task ReturnNotFoundWhenNoProjectIsVisibleToTheCurrentUser()
+    {
+        var id = Guid.NewGuid();
+        var user = new User(Guid.NewGuid(), Guid.NewGuid(), "Member");
+        currentAppUser.Get().Returns(user);
+        using var cancellation = new CancellationTokenSource();
+        repository.GetForMember(id, user.Id, cancellation.Token).Returns((Project?)null);
+
+        var result = await service.Get(id, cancellation.Token);
+
+        var error = result.Match(_ => throw new InvalidOperationException("Expected an error."), error => error);
+        Assert.Equal(ProjectErrors.NotFound, error);
+        await repository.Received(1).GetForMember(id, user.Id, cancellation.Token);
+    }
+
+    [Fact]
+    public async Task ReturnAccountUnavailableWithoutReadingProjectDetailsWhenTheCurrentUserIsMissing()
+    {
+        currentAppUser.Get().Returns((User?)null);
+
+        var result = await service.Get(Guid.NewGuid(), CancellationToken.None);
+
+        var error = result.Match(_ => throw new InvalidOperationException("Expected an error."), error => error);
+        Assert.Equal(UserErrors.AccountUnavailable, error);
+        await repository.DidNotReceive().GetForMember(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await repository.DidNotReceive().Get(Arg.Any<Guid>());
+    }
 }

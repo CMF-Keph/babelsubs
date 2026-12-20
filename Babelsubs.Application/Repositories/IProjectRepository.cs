@@ -9,5 +9,7 @@ public interface IProjectRepository
     
     Task<Project?> Get(Guid id);
 
+    Task<Project?> GetForMember(Guid id, Guid userId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<ProjectSummary>> GetByMember(Guid userId, CancellationToken cancellationToken);
 }

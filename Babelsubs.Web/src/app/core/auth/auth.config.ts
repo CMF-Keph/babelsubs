@@ -37,6 +37,10 @@ export function msalInterceptorConfigFactory(): MsalInterceptorConfiguration {
         [{ httpMethod: 'GET', scopes: [environment.auth.apiScope] }]
       ],
       [
+        `${environment.apiUrl}/Projects/*`,
+        [{ httpMethod: 'GET', scopes: [environment.auth.apiScope] }]
+      ],
+      [
         `${environment.apiUrl}/api/*`,
          [environment.auth.apiScope],
       ]

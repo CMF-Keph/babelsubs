@@ -7,5 +7,7 @@ public interface IProjectService
 {
     Task<Result<ProjectSheet>> Create(NewProject newProject);
 
+    Task<Result<ProjectSheet>> Get(Guid id, CancellationToken cancellationToken);
+
     Task<Result<IReadOnlyList<ProjectSummary>>> GetForCurrentUser(CancellationToken cancellationToken);
 }

@@ -15,15 +15,18 @@ public class ProjectRepository(AppDbContext context) : IProjectRepository
         await context.SaveChangesAsync();
     }
 
-    public async Task<Project?> Get(Guid id)
+    public Task<Project?> Get(Guid id)
     {
-        return await context.Projects
-            .Include(p => p.Creator)
-            .Include(p => p.Members)
-            .ThenInclude(m => m.User)
+        return ProjectsWithDetails().SingleOrDefaultAsync(project => project.Id == id);
+    }
+
+    public Task<Project?> GetForMember(Guid id, Guid userId, CancellationToken cancellationToken)
+    {
+        return ProjectsWithDetails()
+            .AsNoTracking()
             .SingleOrDefaultAsync(
-                p => p.Id == id
-            );
+                project => project.Id == id && project.Members.Any(member => member.UserId == userId),
+                cancellationToken);
     }
 
     public async Task<IReadOnlyList<ProjectSummary>> GetByMember(Guid userId, CancellationToken cancellationToken)
@@ -39,5 +42,13 @@ public class ProjectRepository(AppDbContext context) : IProjectRepository
                 member.Project.UpdatedAt,
                 member.Role.ToString()))
             .ToListAsync(cancellationToken);
+    }
+
+    private IQueryable<Project> ProjectsWithDetails()
+    {
+        return context.Projects
+            .Include(project => project.Creator)
+            .Include(project => project.Members)
+            .ThenInclude(member => member.User);
     }
 }

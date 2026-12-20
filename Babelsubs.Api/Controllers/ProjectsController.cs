@@ -23,6 +23,16 @@ public class ProjectsController(IProjectService projectService) : ControllerBase
             error => error.ToProblemDetails(this));
     }
 
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<ProjectSheet>> Get(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await projectService.Get(id, cancellationToken);
+
+        return result.Match<ActionResult<ProjectSheet>>(
+            project => Ok(project),
+            error => error.ToProblemDetails(this));
+    }
+
     [HttpPost]
     public async Task<ActionResult<ProjectSheet>> Create(NewProject newProject)
     {

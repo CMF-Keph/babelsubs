@@ -12,6 +12,7 @@ public class AuthorizationShould(ApiFactory factory)
     [InlineData("GET", "/api/users/me", false, HttpStatusCode.Unauthorized)]
     [InlineData("POST", "/api/users/me", false, HttpStatusCode.Unauthorized)]
     [InlineData("GET", "/Projects", false, HttpStatusCode.Unauthorized)]
+    [InlineData("GET", "/Projects/00000000-0000-0000-0000-000000000000", false, HttpStatusCode.Unauthorized)]
     [InlineData("POST", "/Projects", false, HttpStatusCode.Unauthorized)]
     [InlineData("GET", "/api/users/me", true, HttpStatusCode.Forbidden)]
     [InlineData("POST", "/api/users/me", true, HttpStatusCode.Forbidden)]

@@ -32,6 +32,22 @@ public class ProjectService(ICurrentAppUser currentAppUser, IProjectRepository p
         return Result<ProjectSheet>.Ok(project.ToSheet());
     }
 
+    public async Task<Result<ProjectSheet>> Get(Guid id, CancellationToken cancellationToken)
+    {
+        var user = await currentAppUser.Get();
+
+        if (user is null)
+        {
+            return Result<ProjectSheet>.Fail(UserErrors.AccountUnavailable);
+        }
+
+        var project = await projectRepository.GetForMember(id, user.Id, cancellationToken);
+
+        return project is null
+            ? Result<ProjectSheet>.Fail(ProjectErrors.NotFound)
+            : Result<ProjectSheet>.Ok(project.ToSheet());
+    }
+
     public async Task<Result<IReadOnlyList<ProjectSummary>>> GetForCurrentUser(CancellationToken cancellationToken)
     {
         var user = await currentAppUser.Get();

@@ -190,4 +190,113 @@ public class ProjectsControllerShould(ApiFactory factory)
         Assert.Equal(403, problem.Status);
         Assert.Equal("User.AccountUnavailable", problem.Extensions["code"]?.ToString());
     }
+
+    [Theory]
+    [InlineData(ProjectRole.Owner)]
+    [InlineData(ProjectRole.Translator)]
+    [InlineData(ProjectRole.Reviewer)]
+    public async Task ReturnTheProjectSheetToAMemberWithAnyProjectRole(ProjectRole role)
+    {
+        var tenantId = Guid.NewGuid();
+        var owner = new User(Guid.NewGuid(), tenantId, "Owner");
+        var translator = new User(Guid.NewGuid(), tenantId, "Translator");
+        var reviewer = new User(Guid.NewGuid(), tenantId, "Reviewer");
+        var deadline = new DateOnly(2027, 1, 31);
+        var project = new Project("Episode 1", "English subtitles", deadline, owner.Id);
+        await using (var database = factory.CreateDbContext())
+        {
+            database.Users.AddRange(owner, translator, reviewer);
+            database.Projects.Add(project);
+            database.ProjectMembers.AddRange(
+                new ProjectMember(project.Id, translator.Id, ProjectRole.Translator),
+                new ProjectMember(project.Id, reviewer.Id, ProjectRole.Reviewer));
+            await database.SaveChangesAsync();
+        }
+
+        var member = role switch
+        {
+            ProjectRole.Translator => translator,
+            ProjectRole.Reviewer => reviewer,
+            _ => owner
+        };
+        using var client = factory.CreateAuthenticatedClient(member.TenantId, member.ObjectId);
+
+        using var response = await client.GetAsync($"/Projects/{project.Id}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var sheet = Assert.IsType<ProjectSheet>(await response.Content.ReadFromJsonAsync<ProjectSheet>());
+        Assert.Equal(project.Id, sheet.Id);
+        Assert.Equal(project.Name, sheet.Name);
+        Assert.Equal(project.Description, sheet.Description);
+        Assert.Equal(deadline, sheet.Deadline);
+        Assert.Equal(new UserSummary(owner.Id, "Owner"), sheet.Creator);
+        Assert.Equal(3, sheet.Members.Count);
+        Assert.Contains(sheet.Members, entry => entry.User == sheet.Creator && entry.Role == "Owner");
+        Assert.Contains(sheet.Members, entry => entry.User == new UserSummary(translator.Id, "Translator") &&
+            entry.Role == "Translator");
+        Assert.Contains(sheet.Members, entry => entry.User == new UserSummary(reviewer.Id, "Reviewer") &&
+            entry.Role == "Reviewer");
+    }
+
+    [Fact]
+    public async Task ReturnTheSameNotFoundForAnInaccessibleAndAMissingProject()
+    {
+        var tenantId = Guid.NewGuid();
+        var owner = new User(Guid.NewGuid(), tenantId, "Owner");
+        var outsider = new User(Guid.NewGuid(), tenantId, "Owner of another project");
+        var project = new Project("Restricted project", "Subtitles", null, owner.Id);
+        await using (var database = factory.CreateDbContext())
+        {
+            database.Users.AddRange(owner, outsider);
+            database.Projects.AddRange(project, new Project("Another project", "Subtitles", null, outsider.Id));
+            await database.SaveChangesAsync();
+        }
+        using var client = factory.CreateAuthenticatedClient(outsider.TenantId, outsider.ObjectId);
+
+        using var inaccessible = await client.GetAsync($"/Projects/{project.Id}?userId={owner.Id}");
+        using var missing = await client.GetAsync($"/Projects/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.NotFound, inaccessible.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        var deniedProblem = Assert.IsType<ProblemDetails>(
+            await inaccessible.Content.ReadFromJsonAsync<ProblemDetails>());
+        var missingProblem = Assert.IsType<ProblemDetails>(
+            await missing.Content.ReadFromJsonAsync<ProblemDetails>());
+        Assert.Equal(404, deniedProblem.Status);
+        Assert.Equal(404, missingProblem.Status);
+        Assert.Equal("Project.NotFound", deniedProblem.Extensions["code"]?.ToString());
+        Assert.Equal("Project.NotFound", missingProblem.Extensions["code"]?.ToString());
+        Assert.Equal(missingProblem.Detail, deniedProblem.Detail);
+    }
+
+    [Theory]
+    [InlineData(false, "unrelated_scope")]
+    [InlineData(true, "access_as_user")]
+    public async Task RefuseProjectDetailsToAMemberWithAnInactiveAccountOrWithoutTheRequiredScope(
+        bool inactive, string scope)
+    {
+        var owner = new User(Guid.NewGuid(), Guid.NewGuid(), "Owner");
+        var project = new Project("Episode 1", "Subtitles", null, owner.Id);
+        await using (var database = factory.CreateDbContext())
+        {
+            database.Users.Add(owner);
+            database.Projects.Add(project);
+            await database.SaveChangesAsync();
+            if (inactive)
+            {
+                await database.Users.Where(candidate => candidate.Id == owner.Id)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.IsActive, false));
+            }
+        }
+        using var client = factory.CreateAuthenticatedClient(owner.TenantId, owner.ObjectId, scope);
+
+        using var response = await client.GetAsync($"/Projects/{project.Id}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        if (inactive)
+        {
+            var problem = Assert.IsType<ProblemDetails>(await response.Content.ReadFromJsonAsync<ProblemDetails>());
+            Assert.Equal("User.AccountUnavailable", problem.Extensions["code"]?.ToString());
+        }
+    }
 }
