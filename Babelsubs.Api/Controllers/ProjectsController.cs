@@ -13,6 +13,16 @@ namespace Babelsubs.Api.Controllers;
 [RequiredScope(RequiredScopesConfigurationKey =  "AzureAd:Scopes")]
 public class ProjectsController(IProjectService projectService) : ControllerBase
 {
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<ProjectSummary>>> GetMine(CancellationToken cancellationToken)
+    {
+        var result = await projectService.GetForCurrentUser(cancellationToken);
+
+        return result.Match<ActionResult<IReadOnlyList<ProjectSummary>>>(
+            projects => Ok(projects),
+            error => error.ToProblemDetails(this));
+    }
+
     [HttpPost]
     public async Task<ActionResult<ProjectSheet>> Create(NewProject newProject)
     {

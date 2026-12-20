@@ -100,4 +100,34 @@ public class ProjectServiceShould
         Assert.Same(failure, error);
         await repository.DidNotReceive().Get(Arg.Any<Guid>());
     }
+
+    [Fact]
+    public async Task ListProjectsUsingTheCurrentInternalUserId()
+    {
+        var user = new User(Guid.NewGuid(), Guid.NewGuid(), "Translator");
+        currentAppUser.Get().Returns(user);
+        using var cancellation = new CancellationTokenSource();
+        IReadOnlyList<ProjectSummary> expected =
+        [
+            new(Guid.NewGuid(), "Episode 1", null, DateTime.UtcNow, "Translator")
+        ];
+        repository.GetByMember(user.Id, cancellation.Token).Returns(expected);
+
+        var result = await service.GetForCurrentUser(cancellation.Token);
+
+        var projects = result.Match(value => value, error => throw new InvalidOperationException(error.Code));
+        Assert.Same(expected, projects);
+    }
+
+    [Fact]
+    public async Task ReturnAccountUnavailableWithoutListingProjectsWhenTheCurrentUserIsMissing()
+    {
+        currentAppUser.Get().Returns((User?)null);
+
+        var result = await service.GetForCurrentUser(CancellationToken.None);
+
+        var error = result.Match(_ => throw new InvalidOperationException("Expected an error."), error => error);
+        Assert.Equal(UserErrors.AccountUnavailable, error);
+        await repository.DidNotReceive().GetByMember(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
 }

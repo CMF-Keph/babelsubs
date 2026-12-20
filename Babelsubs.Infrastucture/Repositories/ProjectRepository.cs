@@ -1,4 +1,5 @@
 using Babelsubs.Application.Domain;
+using Babelsubs.Application.DTOs;
 using Babelsubs.Application.Repositories;
 using Babelsubs.Infrastucture.Db;
 using Microsoft.EntityFrameworkCore;
@@ -23,5 +24,20 @@ public class ProjectRepository(AppDbContext context) : IProjectRepository
             .SingleOrDefaultAsync(
                 p => p.Id == id
             );
+    }
+
+    public async Task<IReadOnlyList<ProjectSummary>> GetByMember(Guid userId, CancellationToken cancellationToken)
+    {
+        return await context.ProjectMembers
+            .Where(member => member.UserId == userId)
+            .OrderByDescending(member => member.Project.UpdatedAt)
+            .ThenBy(member => member.ProjectId)
+            .Select(member => new ProjectSummary(
+                member.ProjectId,
+                member.Project.Name,
+                member.Project.Deadline,
+                member.Project.UpdatedAt,
+                member.Role.ToString()))
+            .ToListAsync(cancellationToken);
     }
 }

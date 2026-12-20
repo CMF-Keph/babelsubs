@@ -106,4 +106,88 @@ public class ProjectsControllerShould(ApiFactory factory)
         Assert.Contains("Name", problem.Errors.Keys);
         Assert.Contains("Description", problem.Errors.Keys);
     }
+
+    [Fact]
+    public async Task ListOnlyProjectsWhereTheCurrentUserIsAMemberWithTheirRoleInEach()
+    {
+        var tenantId = Guid.NewGuid();
+        var user = new User(Guid.NewGuid(), tenantId, "Member");
+        var otherUser = new User(Guid.NewGuid(), tenantId, "Another owner");
+        var deadline = new DateOnly(2027, 1, 31);
+        var updatedAt = new DateTime(2027, 1, 10, 12, 0, 0, DateTimeKind.Utc);
+        var owned = new Project("Owned project", "Subtitles", deadline, user.Id);
+        var translated = new Project("Translation project", "Subtitles", null, otherUser.Id);
+        var reviewed = new Project("Review project", "Subtitles", null, otherUser.Id);
+        var unrelated = new Project("Another user's project", "Subtitles", null, otherUser.Id);
+        await using (var database = factory.CreateDbContext())
+        {
+            database.Users.AddRange(user, otherUser);
+            database.Projects.AddRange(owned, translated, reviewed, unrelated);
+            database.Entry(owned).Property(project => project.UpdatedAt).CurrentValue = updatedAt;
+            database.Entry(translated).Property(project => project.UpdatedAt).CurrentValue = updatedAt.AddDays(-1);
+            database.Entry(reviewed).Property(project => project.UpdatedAt).CurrentValue = updatedAt.AddDays(-2);
+            database.ProjectMembers.AddRange(
+                new ProjectMember(translated.Id, user.Id, ProjectRole.Translator),
+                new ProjectMember(reviewed.Id, user.Id, ProjectRole.Reviewer));
+            await database.SaveChangesAsync();
+        }
+        using var client = factory.CreateAuthenticatedClient(user.TenantId, user.ObjectId);
+
+        using var response = await client.GetAsync("/Projects");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var projects = Assert.IsType<ProjectSummary[]>(await response.Content.ReadFromJsonAsync<ProjectSummary[]>());
+        ProjectSummary[] expected =
+        [
+            new(owned.Id, "Owned project", deadline, updatedAt, "Owner"),
+            new(translated.Id, "Translation project", null, updatedAt.AddDays(-1), "Translator"),
+            new(reviewed.Id, "Review project", null, updatedAt.AddDays(-2), "Reviewer")
+        ];
+        Assert.Equal(expected, projects);
+    }
+
+    [Fact]
+    public async Task ReturnAnEmptyListWhenTheCurrentUserHasNoMemberships()
+    {
+        var tenantId = Guid.NewGuid();
+        var user = new User(Guid.NewGuid(), tenantId, "New user");
+        var owner = new User(Guid.NewGuid(), tenantId, "Owner");
+        await using (var database = factory.CreateDbContext())
+        {
+            database.Users.AddRange(user, owner);
+            database.Projects.Add(new Project("Another user's project", "Subtitles", null, owner.Id));
+            await database.SaveChangesAsync();
+        }
+        using var client = factory.CreateAuthenticatedClient(user.TenantId, user.ObjectId);
+
+        using var response = await client.GetAsync($"/Projects?userId={owner.Id}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(Assert.IsType<ProjectSummary[]>(await response.Content.ReadFromJsonAsync<ProjectSummary[]>()));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RefuseToListProjectsForAMissingOrInactiveAppUser(bool inactive)
+    {
+        var user = new User(Guid.NewGuid(), Guid.NewGuid(), "Unavailable user");
+        if (inactive)
+        {
+            await using var database = factory.CreateDbContext();
+            database.Users.Add(user);
+            database.Projects.Add(new Project("Owned project", "Subtitles", null, user.Id));
+            await database.SaveChangesAsync();
+            await database.Users.Where(candidate => candidate.Id == user.Id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.IsActive, false));
+        }
+        using var client = factory.CreateAuthenticatedClient(user.TenantId, user.ObjectId);
+
+        using var response = await client.GetAsync("/Projects");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var problem = Assert.IsType<ProblemDetails>(await response.Content.ReadFromJsonAsync<ProblemDetails>());
+        Assert.Equal(403, problem.Status);
+        Assert.Equal("User.AccountUnavailable", problem.Extensions["code"]?.ToString());
+    }
 }

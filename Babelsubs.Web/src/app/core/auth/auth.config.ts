@@ -33,6 +33,10 @@ export function msalInterceptorConfigFactory(): MsalInterceptorConfiguration {
     interactionType: InteractionType.Redirect,
     protectedResourceMap: new Map([
       [
+        `${environment.apiUrl}/Projects`,
+        [{ httpMethod: 'GET', scopes: [environment.auth.apiScope] }]
+      ],
+      [
         `${environment.apiUrl}/api/*`,
          [environment.auth.apiScope],
       ]
