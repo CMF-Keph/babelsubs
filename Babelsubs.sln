@@ -6,6 +6,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Babelsubs.Application", "Ba
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Babelsubs.Infrastucture", "Babelsubs.Infrastucture\Babelsubs.Infrastucture.csproj", "{2BA13FA3-3DE0-449F-B675-1F008302F65C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Babelsubs.Application.Tests", "Babelsubs.Application.Tests\Babelsubs.Application.Tests.csproj", "{DF9F8419-A511-4B48-8E80-2946273F22E7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Babelsubs.Api.IntegrationTests", "Babelsubs.Api.IntegrationTests\Babelsubs.Api.IntegrationTests.csproj", "{B955E8FD-910A-4C89-B17D-67B6C74E4D07}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +28,13 @@ Global
 		{2BA13FA3-3DE0-449F-B675-1F008302F65C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{2BA13FA3-3DE0-449F-B675-1F008302F65C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2BA13FA3-3DE0-449F-B675-1F008302F65C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DF9F8419-A511-4B48-8E80-2946273F22E7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DF9F8419-A511-4B48-8E80-2946273F22E7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DF9F8419-A511-4B48-8E80-2946273F22E7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DF9F8419-A511-4B48-8E80-2946273F22E7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B955E8FD-910A-4C89-B17D-67B6C74E4D07}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B955E8FD-910A-4C89-B17D-67B6C74E4D07}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B955E8FD-910A-4C89-B17D-67B6C74E4D07}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B955E8FD-910A-4C89-B17D-67B6C74E4D07}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -1,0 +1,34 @@
+using System.Net;
+using System.Net.Http.Json;
+using Babelsubs.Application.DTOs;
+using Xunit;
+
+namespace Babelsubs.Api.IntegrationTests.Auth;
+
+[Collection(ApiCollection.Name)]
+public class AuthorizationShould(ApiFactory factory)
+{
+    [Theory]
+    [InlineData("GET", "/api/users/me", false, HttpStatusCode.Unauthorized)]
+    [InlineData("POST", "/api/users/me", false, HttpStatusCode.Unauthorized)]
+    [InlineData("POST", "/Projects", false, HttpStatusCode.Unauthorized)]
+    [InlineData("GET", "/api/users/me", true, HttpStatusCode.Forbidden)]
+    [InlineData("POST", "/api/users/me", true, HttpStatusCode.Forbidden)]
+    [InlineData("POST", "/Projects", true, HttpStatusCode.Forbidden)]
+    public async Task RequireAnAuthenticatedUserWithTheConfiguredScope(
+        string method, string path, bool authenticated, HttpStatusCode expectedStatus)
+    {
+        using var client = authenticated
+            ? factory.CreateAuthenticatedClient(Guid.NewGuid(), Guid.NewGuid(), scope: "unrelated_scope")
+            : factory.CreateApiClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), path);
+        if (path == "/Projects")
+        {
+            request.Content = JsonContent.Create(new NewProject { Name = "Episode 1", Description = "Subtitles" });
+        }
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(expectedStatus, response.StatusCode);
+    }
+}
