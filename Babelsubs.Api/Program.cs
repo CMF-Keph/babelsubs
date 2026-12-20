@@ -35,6 +35,8 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddHttpContextAccessor();
 
+builder.Services.AddProblemDetails();
+
 var connectionString = 
     builder.Configuration.GetConnectionString("DefaultConnection") ?? 
     throw new InvalidOperationException("Missing connection string");
@@ -62,6 +64,8 @@ if (app.Environment.IsDevelopment())
 
     await dbContext.Database.MigrateAsync();
 }
+
+app.UseExceptionHandler();
 
 app.UseHttpsRedirection();
 
