@@ -13,5 +13,7 @@ public interface IProjectService
 
     Task<Result<ProjectMemberSummary>> AddMember(Guid id, AddProjectMember addition, CancellationToken cancellationToken);
 
+    Task<Result<Guid>> RemoveMember(Guid id, Guid userId, CancellationToken cancellationToken);
+
     Task<Result<IReadOnlyList<ProjectSummary>>> GetForCurrentUser(CancellationToken cancellationToken);
 }

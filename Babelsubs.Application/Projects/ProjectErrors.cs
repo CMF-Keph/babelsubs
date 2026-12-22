@@ -27,4 +27,16 @@ public static class ProjectErrors
         "This user is already a member of the project.",
         ErrorType.Conflict
     );
+
+    public static readonly Error MemberNotFound = new(
+        "Project.MemberNotFound",
+        "The project membership was not found.",
+        ErrorType.NotFound
+    );
+
+    public static readonly Error MemberRoleNotRemovable = new(
+        "Project.MemberRoleNotRemovable",
+        "Only Translator or Reviewer memberships can be removed.",
+        ErrorType.Conflict
+    );
 }

@@ -61,6 +61,24 @@ public class ProjectRepository(AppDbContext context) : IProjectRepository
         }
     }
 
+    public async Task<bool> TryRemoveMember(ProjectMember member, CancellationToken cancellationToken)
+    {
+        var entry = context.Entry(member);
+        entry.State = EntityState.Deleted;
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException exception) when (
+            exception.Entries.Count == 1 && ReferenceEquals(exception.Entries[0].Entity, member))
+        {
+            entry.State = EntityState.Detached;
+            return false;
+        }
+    }
+
     public async Task<IReadOnlyList<ProjectSummary>> GetByMember(Guid userId, CancellationToken cancellationToken)
     {
         return await context.ProjectMembers

@@ -41,6 +41,10 @@ export function msalInterceptorConfigFactory(): MsalInterceptorConfiguration {
         [{ httpMethod: 'POST', scopes: [environment.auth.apiScope] }]
       ],
       [
+        `${environment.apiUrl}/Projects/*/members/*`,
+        [{ httpMethod: 'DELETE', scopes: [environment.auth.apiScope] }]
+      ],
+      [
         `${environment.apiUrl}/Projects/*`,
         [
           { httpMethod: 'GET', scopes: [environment.auth.apiScope] },

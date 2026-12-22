@@ -71,4 +71,22 @@ public class Project
         members.Add(member);
         return Result<ProjectMember>.Ok(member);
     }
+
+    public Result<ProjectMember> RemoveMember(Guid userId)
+    {
+        var member = members.Find(candidate => candidate.UserId == userId);
+
+        if (member is null)
+        {
+            return Result<ProjectMember>.Fail(ProjectErrors.MemberNotFound);
+        }
+
+        if (member.Role is not (ProjectRole.Translator or ProjectRole.Reviewer))
+        {
+            return Result<ProjectMember>.Fail(ProjectErrors.MemberRoleNotRemovable);
+        }
+
+        members.Remove(member);
+        return Result<ProjectMember>.Ok(member);
+    }
 }
