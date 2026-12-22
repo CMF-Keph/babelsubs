@@ -13,6 +13,8 @@ public interface IProjectRepository
 
     Task UpdateDetails(Project project, CancellationToken cancellationToken);
 
+    Task<bool> TryDelete(Project project, CancellationToken cancellationToken);
+
     Task<bool> TryAddMember(ProjectMember member, CancellationToken cancellationToken);
 
     Task<bool> TryRemoveMember(ProjectMember member, CancellationToken cancellationToken);

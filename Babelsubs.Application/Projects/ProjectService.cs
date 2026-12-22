@@ -80,6 +80,32 @@ public class ProjectService(
         return Result<ProjectSheet>.Ok(project.ToSheet());
     }
 
+    public async Task<Result<Guid>> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        var actor = await currentAppUser.Get();
+
+        if (actor is null)
+        {
+            return Result<Guid>.Fail(UserErrors.AccountUnavailable);
+        }
+
+        var project = await projectRepository.GetForMember(id, actor.Id, cancellationToken);
+
+        if (project is null)
+        {
+            return Result<Guid>.Fail(ProjectErrors.NotFound);
+        }
+
+        if (!project.IsOwnedBy(actor.Id))
+        {
+            return Result<Guid>.Fail(ProjectErrors.OwnerRequired);
+        }
+
+        return await projectRepository.TryDelete(project, cancellationToken)
+            ? Result<Guid>.Ok(project.Id)
+            : Result<Guid>.Fail(ProjectErrors.NotFound);
+    }
+
     public async Task<Result<ProjectMemberSummary>> AddMember(
         Guid id, AddProjectMember addition, CancellationToken cancellationToken)
     {
