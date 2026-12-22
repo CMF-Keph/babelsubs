@@ -5,7 +5,6 @@ import { environment } from '@/environments/environment';
 
 export function msalInstanceFactory(): PublicClientApplication {
   return new PublicClientApplication({
-    
     auth: {
       clientId: environment.auth.clientId,
       authority: `https://${environment.auth.tenantName}.ciamlogin.com/${environment.auth.tenantId}/`,
