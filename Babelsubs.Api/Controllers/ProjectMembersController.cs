@@ -23,4 +23,14 @@ public class ProjectMembersController(IProjectService projectService) : Controll
             member => StatusCode(StatusCodes.Status201Created, member),
             error => error.ToProblemDetails(this));
     }
+
+    [HttpDelete("{userId:guid}")]
+    public async Task<IActionResult> Remove(Guid id, Guid userId, CancellationToken cancellationToken)
+    {
+        var result = await projectService.RemoveMember(id, userId, cancellationToken);
+
+        return result.Match<IActionResult>(
+            _ => NoContent(),
+            error => error.ToProblemDetails(this));
+    }
 }

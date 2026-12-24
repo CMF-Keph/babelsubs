@@ -145,7 +145,122 @@ public class ProjectMembersControllerShould(ApiFactory factory)
         Assert.Equal(status, response.StatusCode);
     }
 
-    private async Task<(Project Project, User Owner, User Target)> SeedProject()
+    [Theory]
+    [InlineData(ProjectRole.Translator)]
+    [InlineData(ProjectRole.Reviewer)]
+    public async Task LetTheOwnerRemoveAMemberAndRevokeTheirAccessToThatProject(ProjectRole role)
+    {
+        var (project, owner, user) = await SeedProject(role);
+        var otherProject = new Project("Episode 2", "English subtitles", null, owner.Id);
+        await using (var database = factory.CreateDbContext())
+        {
+            database.Projects.Add(otherProject);
+            database.ProjectMembers.Add(new ProjectMember(otherProject.Id, user.Id, ProjectRole.Reviewer));
+            await database.SaveChangesAsync();
+        }
+        using var ownerClient = factory.CreateAuthenticatedClient(owner.TenantId, owner.ObjectId);
+        using var memberClient = factory.CreateAuthenticatedClient(user.TenantId, user.ObjectId);
+
+        using var response = await ownerClient.DeleteAsync($"/Projects/{project.Id}/members/{user.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        using var denied = await memberClient.GetAsync($"/Projects/{project.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        var projects = Assert.IsType<ProjectSummary[]>(
+            await memberClient.GetFromJsonAsync<ProjectSummary[]>("/Projects"));
+        Assert.Equal(otherProject.Id, Assert.Single(projects).Id);
+        var profile = Assert.IsType<UserProfile>(await memberClient.GetFromJsonAsync<UserProfile>("/api/users/me"));
+        Assert.Equal(user.Id, profile.Id);
+    }
+
+    [Theory]
+    [InlineData(ProjectRole.Translator, HttpStatusCode.Forbidden, "Project.OwnerRequired")]
+    [InlineData(ProjectRole.Reviewer, HttpStatusCode.Forbidden, "Project.OwnerRequired")]
+    [InlineData(null, HttpStatusCode.NotFound, "Project.NotFound")]
+    public async Task RequireOwnershipOfTheProjectToRemoveAMember(
+        ProjectRole? role, HttpStatusCode status, string code)
+    {
+        var (project, owner, user) = await SeedProject(ProjectRole.Translator);
+        var actor = new User(Guid.NewGuid(), owner.TenantId, "Owner of another project");
+        await using (var database = factory.CreateDbContext())
+        {
+            database.Users.Add(actor);
+            database.Projects.Add(new Project("Another project", "Subtitles", null, actor.Id));
+            if (role is { } memberRole)
+            {
+                database.ProjectMembers.Add(new ProjectMember(project.Id, actor.Id, memberRole));
+            }
+            await database.SaveChangesAsync();
+        }
+        using var client = factory.CreateAuthenticatedClient(actor.TenantId, actor.ObjectId);
+
+        using var response = await client.DeleteAsync($"/Projects/{project.Id}/members/{user.Id}?ownerId={owner.Id}");
+
+        Assert.Equal(status, response.StatusCode);
+        var problem = Assert.IsType<ProblemDetails>(await response.Content.ReadFromJsonAsync<ProblemDetails>());
+        Assert.Equal(code, problem.Extensions["code"]?.ToString());
+        await using var stored = factory.CreateDbContext();
+        Assert.True(await stored.ProjectMembers.AnyAsync(member =>
+            member.ProjectId == project.Id && member.UserId == user.Id));
+    }
+
+    [Fact]
+    public async Task RefuseToRemoveAnOwnerMembership()
+    {
+        var (project, owner, _) = await SeedProject();
+        using var client = factory.CreateAuthenticatedClient(owner.TenantId, owner.ObjectId);
+
+        using var response = await client.DeleteAsync($"/Projects/{project.Id}/members/{owner.Id}");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = Assert.IsType<ProblemDetails>(await response.Content.ReadFromJsonAsync<ProblemDetails>());
+        Assert.Equal("Project.MemberRoleNotRemovable", problem.Extensions["code"]?.ToString());
+        var sheet = Assert.IsType<ProjectSheet>(
+            await client.GetFromJsonAsync<ProjectSheet>($"/Projects/{project.Id}"));
+        Assert.Equal("Owner", Assert.Single(sheet.Members).Role);
+    }
+
+    [Fact]
+    public async Task RemoveTheMembershipOnceWhenTheOwnerSendsConcurrentRequests()
+    {
+        var (project, owner, user) = await SeedProject(ProjectRole.Translator);
+        using var client = factory.CreateAuthenticatedClient(owner.TenantId, owner.ObjectId);
+        var path = $"/Projects/{project.Id}/members/{user.Id}";
+
+        var requests = Enumerable.Range(0, 8).Select(async _ =>
+        {
+            using var response = await client.DeleteAsync(path);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                var problem = Assert.IsType<ProblemDetails>(
+                    await response.Content.ReadFromJsonAsync<ProblemDetails>());
+                Assert.Equal("Project.MemberNotFound", problem.Extensions["code"]?.ToString());
+            }
+            return response.StatusCode;
+        });
+        var statuses = await Task.WhenAll(requests);
+
+        Assert.Single(statuses, status => status == HttpStatusCode.NoContent);
+        Assert.Equal(7, statuses.Count(status => status == HttpStatusCode.NotFound));
+    }
+
+    [Theory]
+    [InlineData(false, HttpStatusCode.Unauthorized)]
+    [InlineData(true, HttpStatusCode.Forbidden)]
+    public async Task RequireAuthenticationWithTheConfiguredScopeToRemoveAMember(
+        bool authenticated, HttpStatusCode status)
+    {
+        var (project, owner, user) = await SeedProject(ProjectRole.Reviewer);
+        using var client = authenticated
+            ? factory.CreateAuthenticatedClient(owner.TenantId, owner.ObjectId, scope: "unrelated_scope")
+            : factory.CreateApiClient();
+
+        using var response = await client.DeleteAsync($"/Projects/{project.Id}/members/{user.Id}");
+
+        Assert.Equal(status, response.StatusCode);
+    }
+
+    private async Task<(Project Project, User Owner, User Target)> SeedProject(ProjectRole? targetRole = null)
     {
         var owner = new User(Guid.NewGuid(), Guid.NewGuid(), "Owner");
         var target = new User(Guid.NewGuid(), owner.TenantId, "New member");
@@ -153,6 +268,10 @@ public class ProjectMembersControllerShould(ApiFactory factory)
         await using var database = factory.CreateDbContext();
         database.Users.AddRange(owner, target);
         database.Projects.Add(project);
+        if (targetRole is { } role)
+        {
+            database.ProjectMembers.Add(new ProjectMember(project.Id, target.Id, role));
+        }
         await database.SaveChangesAsync();
         return (project, owner, target);
     }

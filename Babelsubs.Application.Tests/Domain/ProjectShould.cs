@@ -121,4 +121,35 @@ public class ProjectShould
         Assert.Equal(ProjectErrors.MemberAlreadyExists, error);
         Assert.Equal(ProjectRole.Translator, Assert.Single(project.Members, member => member.UserId == userId).Role);
     }
+
+    [Theory]
+    [InlineData(ProjectRole.Translator)]
+    [InlineData(ProjectRole.Reviewer)]
+    public void RemoveAMembershipWithARemovableRole(ProjectRole role)
+    {
+        var ownerId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var project = new Project("Episode 1", "English subtitles", null, ownerId);
+        project.AddMember(userId, role);
+
+        var result = project.RemoveMember(userId);
+
+        var removed = result.Match(member => member, error => throw new InvalidOperationException(error.Code));
+        Assert.Equal(userId, removed.UserId);
+        Assert.Equal(role, removed.Role);
+        Assert.Equal(ownerId, Assert.Single(project.Members).UserId);
+    }
+
+    [Fact]
+    public void ProtectTheOwnerMembershipFromRemoval()
+    {
+        var ownerId = Guid.NewGuid();
+        var project = new Project("Episode 1", "English subtitles", null, ownerId);
+
+        var result = project.RemoveMember(ownerId);
+
+        var error = result.Match(_ => throw new InvalidOperationException("Expected an error."), error => error);
+        Assert.Equal(ProjectErrors.MemberRoleNotRemovable, error);
+        Assert.True(project.IsOwnedBy(ownerId));
+    }
 }
