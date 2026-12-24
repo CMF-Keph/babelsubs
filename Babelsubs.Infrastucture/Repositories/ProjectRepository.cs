@@ -41,6 +41,25 @@ public class ProjectRepository(AppDbContext context) : IProjectRepository
         await context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<bool> TryDelete(Project project, CancellationToken cancellationToken)
+    {
+        // Track only the project so PostgreSQL cascades the membership deletion.
+        var entry = context.Entry(project);
+        entry.State = EntityState.Deleted;
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException exception) when (
+            exception.Entries.Count == 1 && ReferenceEquals(exception.Entries[0].Entity, project))
+        {
+            entry.State = EntityState.Detached;
+            return false;
+        }
+    }
+
     public async Task<bool> TryAddMember(ProjectMember member, CancellationToken cancellationToken)
     {
         var entry = context.ProjectMembers.Add(member);
@@ -55,6 +74,24 @@ public class ProjectRepository(AppDbContext context) : IProjectRepository
             SqlState: PostgresErrorCodes.UniqueViolation,
             ConstraintName: "PK_project_members"
         })
+        {
+            entry.State = EntityState.Detached;
+            return false;
+        }
+    }
+
+    public async Task<bool> TryRemoveMember(ProjectMember member, CancellationToken cancellationToken)
+    {
+        var entry = context.Entry(member);
+        entry.State = EntityState.Deleted;
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException exception) when (
+            exception.Entries.Count == 1 && ReferenceEquals(exception.Entries[0].Entity, member))
         {
             entry.State = EntityState.Detached;
             return false;

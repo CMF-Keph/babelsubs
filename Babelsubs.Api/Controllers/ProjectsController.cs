@@ -43,6 +43,16 @@ public class ProjectsController(IProjectService projectService) : ControllerBase
             error => error.ToProblemDetails(this));
     }
 
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await projectService.Delete(id, cancellationToken);
+
+        return result.Match<IActionResult>(
+            _ => NoContent(),
+            error => error.ToProblemDetails(this));
+    }
+
     [HttpPost]
     public async Task<ActionResult<ProjectSheet>> Create(NewProject newProject)
     {

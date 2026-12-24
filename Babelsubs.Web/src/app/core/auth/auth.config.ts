@@ -5,7 +5,6 @@ import { environment } from '@/environments/environment';
 
 export function msalInstanceFactory(): PublicClientApplication {
   return new PublicClientApplication({
-    
     auth: {
       clientId: environment.auth.clientId,
       authority: `https://${environment.auth.tenantName}.ciamlogin.com/${environment.auth.tenantId}/`,
@@ -41,10 +40,15 @@ export function msalInterceptorConfigFactory(): MsalInterceptorConfiguration {
         [{ httpMethod: 'POST', scopes: [environment.auth.apiScope] }]
       ],
       [
+        `${environment.apiUrl}/Projects/*/members/*`,
+        [{ httpMethod: 'DELETE', scopes: [environment.auth.apiScope] }]
+      ],
+      [
         `${environment.apiUrl}/Projects/*`,
         [
           { httpMethod: 'GET', scopes: [environment.auth.apiScope] },
-          { httpMethod: 'PUT', scopes: [environment.auth.apiScope] }
+          { httpMethod: 'PUT', scopes: [environment.auth.apiScope] },
+          { httpMethod: 'DELETE', scopes: [environment.auth.apiScope] }
         ]
       ],
       [
